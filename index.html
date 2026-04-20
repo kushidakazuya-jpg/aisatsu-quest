@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>あいさつクエスト</title>
+    <style>
+        :root {
+            --rpg-bg: #2b2b2b;
+            --rpg-panel: #fffbf0;
+            --rpg-border: #8b5a2b;
+            --text-color: #333;
+            --exp-color: #4CAF50;
+        }
+        * { box-sizing: border-box; font-family: 'Hiragino Maru Gothic ProN', 'Rounded M+ 1c', 'メイリオ', sans-serif; user-select: none; }
+        
+        body { 
+            margin: 0; padding: 0; background-color: var(--rpg-bg); 
+            background-image: 
+                linear-gradient(45deg, #1a1a1a 25%, transparent 25%, transparent 75%, #1a1a1a 75%, #1a1a1a), 
+                linear-gradient(45deg, #1a1a1a 25%, transparent 25%, transparent 75%, #1a1a1a 75%, #1a1a1a);
+            background-size: 20px 20px; background-position: 0 0, 10px 10px;
+            min-height: 100vh; overflow-x: hidden; touch-action: manipulation; 
+            color: var(--text-color);
+        }
+        
+        /* RPG風のパネル */
+        .panel {
+            background: var(--rpg-panel);
+            border: 6px solid var(--rpg-border);
+            border-radius: 12px;
+            box-shadow: inset 0 0 0 4px #d2b48c, 0 8px 15px rgba(0,0,0,0.5);
+        }
+
+        /* ヘッダー・ステータスエリア */
+        /* 右上のボタンと被らないように上部に余白(margin-top: 60px)を設けています */
+        .status-container {
+            max-width: 600px; margin: 60px auto 20px auto; padding: 15px;
+            position: relative; text-align: center;
+        }
+
+        .app-title { font-size: clamp(20px, 5vw, 28px); color: var(--rpg-border); margin: 0 0 15px 0; text-shadow: 1px 1px 0 #fff; letter-spacing: 2px;}
+
+        .hero-title { font-size: clamp(16px, 4vw, 22px); font-weight: bold; color: #d32f2f; margin-bottom: 5px; }
+        .hero-name { font-size: clamp(24px, 6vw, 32px); font-weight: 900; margin-bottom: 15px; }
+
+        /* アバターエリア（進化する顔写真） */
+        .avatar-wrapper {
+            position: relative; width: 150px; height: 150px; margin: 0 auto 15px auto;
+        }
+        
+        .photo-area {
+            width: 100%; height: 100%; border-radius: 50%;
+            background-color: #e0e0e0; border: 6px solid #b0bec5;
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+            position: relative; z-index: 10; font-size: 14px; color: #666;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2); transition: all 0.5s;
+        }
+        .photo-area img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .edit-mode .photo-area { cursor: pointer; border-color: #ff9a9e; }
+        .file-input { display: none; }
+
+        /* 装備（進化）の装飾パーツ */
+        .equip { position: absolute; transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); opacity: 0; transform: scale(0); pointer-events: none; }
+        
+        .equip-cape { /* レベル3: マント */
+            width: 170px; height: 150px; background: #e53935;
+            border-radius: 50% 50% 10px 10px; position: absolute;
+            top: 20px; left: -10px; z-index: 5;
+            box-shadow: inset 0 -10px 20px rgba(0,0,0,0.3);
+        }
+        
+        .equip-badge { /* レベル2: バッジ */
+            font-size: 40px; bottom: -5px; right: -5px; z-index: 15;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3));
+        }
+
+        .equip-crown { /* レベル4: 王冠 */
+            font-size: 60px; top: -35px; left: 45px; z-index: 15;
+            filter: drop-shadow(0px 4px 4px rgba(0,0,0,0.3));
+        }
+
+        .equip-sword { /* レベル5: 剣 */
+            font-size: 55px; top: 30px; left: -35px; z-index: 15; transform: rotate(-20deg);
+            filter: drop-shadow(-2px 4px 4px rgba(0,0,0,0.3));
+        }
+
+        /* レベル表示・経験値バー */
+        .level-box {
+            font-size: 20px; font-weight: bold; background: #333; color: #fff;
+            display: inline-block; padding: 5px 15px; border-radius: 20px;
+            border: 3px solid #ffcc00; margin-bottom: 10px;
+        }
+
+        .exp-container { width: 100%; background: #ccc; border-radius: 10px; height: 25px; border: 3px solid #666; position: relative; overflow: hidden; margin-bottom: 5px; }
+        .exp-bar { height: 100%; background: var(--exp-color); width: 0%; transition: width 0.5s ease-out; }
+        .exp-text { position: absolute; top: 0; left: 0; width: 100%; text-align: center; font-size: 14px; font-weight: bold; line-height: 19px; color: #fff; text-shadow: 1px 1px 2px #000; }
+
+        /* クエストボード（スキル一覧） */
+        .quest-board { max-width: 600px; margin: 0 auto 30px auto; padding: 15px; }
+        .quest-title { text-align: center; font-size: 20px; font-weight: bold; color: var(--rpg-border); border-bottom: 2px dashed var(--rpg-border); padding-bottom: 5px; margin-top: 0; }
+        
+        .skills-list { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
+        
+        .skill-btn {
+            background: #fff; border: 4px solid #b0bec5; border-radius: 12px;
+            padding: 15px; font-size: clamp(16px, 4vw, 20px); font-weight: bold;
+            color: var(--text-color); cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: transform 0.1s, background 0.2s;
+            position: relative; overflow: hidden;
+        }
+        .skill-btn:active { transform: scale(0.96); background: #f0f8ff; border-color: #64b5f6; }
+        .skill-btn.edit-mode { border: 4px dashed #ff9a9e; cursor: default; }
+        
+        .skill-exp-icon { font-size: 24px; color: #ffcc00; filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.2)); }
+        
+        .skill-name-input {
+            width: 80%; font-size: clamp(16px, 4vw, 20px); padding: 5px; border: 2px dashed #ff9a9e;
+            border-radius: 5px; display: none; font-family: inherit; font-weight: bold;
+        }
+
+        /* 経験値獲得時の飛び出す数字 */
+        .flying-exp {
+            position: fixed; color: #ffeb3b; font-size: 30px; font-weight: 900;
+            text-shadow: 0 0 5px #000, 2px 2px 0 #000; z-index: 200; pointer-events: none;
+            animation: flyUp 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes flyUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.5); opacity: 0; }
+        }
+
+        /* レベルアップ演出モーダル */
+        .levelup-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 300; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center;
+        }
+        .levelup-box {
+            background: var(--rpg-panel); border: 8px solid #ffcc00; border-radius: 20px;
+            padding: 30px; max-width: 90%; animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 30px rgba(255, 204, 0, 0.5);
+        }
+        .levelup-text { font-size: clamp(24px, 6vw, 36px); font-weight: 900; color: #d32f2f; margin-bottom: 10px; line-height: 1.3; }
+        .levelup-sub { font-size: clamp(16px, 4vw, 20px); color: #333; font-weight: bold; }
+        .levelup-btn {
+            margin-top: 20px; padding: 10px 30px; font-size: 20px; font-weight: bold;
+            background: #ffcc00; color: #fff; border: 4px solid #fff; border-radius: 30px;
+            cursor: pointer; text-shadow: 1px 1px 2px #000; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .levelup-btn:active { transform: scale(0.95); }
+        
+        @keyframes popIn { 0% { transform: scale(0); } 80% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        /* --- UIボタン群 (右上に配置) --- */
+        
+        /* 音声オンオフボタン */
+        .sound-btn { 
+            position: fixed; top: 15px; right: 75px; font-size: 24px; opacity: 0.5; 
+            transition: opacity 0.3s; z-index: 100; cursor: pointer; background: white; 
+            border-radius: 50%; width: 45px; height: 45px; display: flex; 
+            justify-content: center; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); 
+            border: 2px solid #ccc;
+        }
+        .sound-btn.active { opacity: 1; border-color: #ffcc00; background: #fffde7; }
+        
+        /* 先生メニュー（歯車） */
+        .gear-btn { 
+            position: fixed; top: 15px; right: 15px; font-size: 30px; opacity: 0.3; 
+            transition: opacity 0.3s; z-index: 100; cursor: pointer; background: white; 
+            border-radius: 50%; width: 50px; height: 50px; display: flex; 
+            justify-content: center; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); 
+        }
+        .gear-btn:active { opacity: 0.8; }
+
+        /* モーダル群 */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 200; justify-content: center; align-items: center; }
+        .modal { background: white; padding: 20px; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); border: 4px solid var(--rpg-border); }
+        .modal h2 { margin-top: 0; text-align: center; color: var(--text-color); border-bottom: 2px solid var(--rpg-border); padding-bottom: 10px; }
+        .setting-group { margin-bottom: 15px; }
+        .setting-group label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .setting-group input[type="text"] { width: 100%; padding: 10px; border: 2px solid #ccc; border-radius: 8px; font-size: 16px; font-family: inherit;}
+        
+        .btn { display: block; width: 100%; padding: 12px; margin-bottom: 10px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; text-align: center; }
+        .btn-green { background: #4caf50; color: white; }
+        .btn-red { background: #f44336; color: white; }
+        .btn-blue { background: #2196f3; color: white; }
+        .btn-gray { background: #9e9e9e; color: white; }
+        .btn:active { transform: scale(0.98); }
+
+        .modal-btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-btn-group .btn { margin-bottom: 0; }
+
+        .confetti { position: fixed; top: -10px; z-index: 299; animation: fall linear forwards; border-radius: 2px; }
+        @keyframes fall { to { transform: translateY(100vh) rotate(720deg); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- ステータスエリア -->
+    <div class="panel status-container">
+        <h1 class="app-title">⚔️ あいさつクエスト</h1>
+        
+        <div class="hero-title" id="display-hero-title">みならい</div>
+        <div class="hero-name" id="display-student-name">おなまえ</div>
+        
+        <div class="avatar-wrapper" id="avatar-wrapper">
+            <!-- 装備パーツ -->
+            <div class="equip equip-cape" id="eq-cape"></div>
+            <div class="equip equip-badge" id="eq-badge">🎖️</div>
+            <div class="equip equip-crown" id="eq-crown">👑</div>
+            <div class="equip equip-sword" id="eq-sword">🗡️</div>
+            
+            <!-- 顔写真 -->
+            <div class="photo-area" id="photo-area">
+                <div id="photo-placeholder"><span style="font-size:24px;">📷</span><br>しゃしん<br><span id="photo-hint" style="display:none; font-size:10px;">(タップ)</span></div>
+                <img id="photo-img" src="" style="display:none;" alt="勇者の写真">
+            </div>
+            <input type="file" id="file-input" class="file-input" accept="image/*">
+        </div>
+
+        <div class="level-box">Lv. <span id="display-level">1</span></div>
+        
+        <div class="exp-container">
+            <div class="exp-bar" id="exp-bar"></div>
+            <div class="exp-text">けいけんち: <span id="display-exp">0</span> / <span id="display-next">5</span></div>
+        </div>
+        <div style="font-size: 12px; color: #666; font-weight: bold;">つぎの レベルまで あと <span id="display-remain" style="color: #d32f2f; font-size: 16px;">5</span> ★</div>
+    </div>
+
+    <!-- クエスト（スキル）ボード -->
+    <div class="panel quest-board">
+        <h2 class="quest-title">📜 ちょうせん する スキル</h2>
+        <div class="skills-list" id="skills-list">
+            <!-- スキルボタンがここに生成されます -->
+        </div>
+    </div>
+
+    <!-- UIボタン群 (右上に配置) -->
+    <!-- 音声ON/OFFボタン -->
+    <div class="sound-btn" id="soundBtn" title="音を鳴らす">🔇</div>
+
+    <!-- 先生メニューを開く歯車 -->
+    <div class="gear-btn" id="gearBtn" title="長押しでメニュー表示">⚙️</div>
+
+    <!-- 設定モーダル -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <h2>👨‍🏫 先生メニュー</h2>
+            <div class="setting-group">
+                <label>👤 児童のなまえ</label>
+                <input type="text" id="input-student-name" placeholder="例：たろう">
+            </div>
+            <button class="btn btn-blue" id="btn-toggle-edit">✎ クエスト(スキル)と写真を編集する</button>
+            <hr style="border: 1px dashed var(--rpg-border); margin: 15px 0;">
+            <button class="btn btn-red" id="btn-reset">↺ けいけんち・レベルをリセット</button>
+            <button class="btn btn-gray" id="btn-close">✖ メニューを閉じる</button>
+        </div>
+    </div>
+
+    <!-- カスタム確認用モーダル -->
+    <div class="modal-overlay" id="confirm-modal" style="z-index: 350;">
+        <div class="modal">
+            <h3 id="confirm-message" style="text-align: center; margin-bottom:20px; line-height: 1.4;">確認</h3>
+            <div class="modal-btn-group">
+                <button class="btn btn-gray" id="confirm-cancel">キャンセル</button>
+                <button class="btn btn-red" id="confirm-ok">はい</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- レベルアップ演出モーダル -->
+    <div class="levelup-modal" id="levelup-modal">
+        <div class="levelup-box">
+            <div class="levelup-text" id="lu-title">レベルがあがった！</div>
+            <div class="levelup-sub" id="lu-desc">「けんし」に なった！</div>
+            <div style="font-size: 60px; margin: 15px 0;" id="lu-icon">🎖️</div>
+            <button class="levelup-btn" onclick="closeLevelUp()">やったー！</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 設定値（レベルと経験値のテーブル） ---
+        const LEVEL_TABLE = [
+            { level: 1, reqExp: 0,  title: "みならい",     icon: "🌱", color: "#b0bec5", equip: [] },
+            { level: 2, reqExp: 5,  title: "けんし",       icon: "🎖️", color: "#81c784", equip: ["badge"] },
+            { level: 3, reqExp: 10, title: "きし",         icon: "🦸‍♂️", color: "#64b5f6", equip: ["badge", "cape"] },
+            { level: 4, reqExp: 20, title: "ゆうしゃ",     icon: "👑", color: "#ffb300", equip: ["badge", "cape", "crown"] },
+            { level: 5, reqExp: 30, title: "でんせつの勇者", icon: "⚔️", color: "#e53935", equip: ["badge", "cape", "crown", "sword"] }
+        ];
+
+        // --- 状態管理 ---
+        let state = {
+            studentName: "おなまえ",
+            photo: "",
+            exp: 0,
+            skills: [
+                { id: 1, name: "あいての めをみる" },
+                { id: 2, name: "あいてに きこえる こえ" },
+                { id: 3, name: "おじぎを して" },
+                { id: 4, name: "じぶんから さきに" }
+            ]
+        };
+        
+        let isEditMode = false;
+        let pressTimer;
+
+        // --- サウンド生成機能 (Web Audio API) ---
+        let audioCtx = null;
+        let isSoundEnabled = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // 音の基本生成関数
+        function playTone(freq, type, duration, vol=0.5) {
+            if (!isSoundEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type; // 'sine', 'square', 'sawtooth', 'triangle'
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            // 音がブチッと切れないように減衰させる
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // 経験値ゲット音（ピロンッ♪）
+        function playExpSound() {
+            if (!isSoundEnabled) return;
+            playTone(880, 'sine', 0.1, 0.3); // 高めの音
+            setTimeout(() => playTone(1318.51, 'sine', 0.2, 0.3), 100); // さらに高い音へ
+        }
+
+        // レベルアップ音（ドラクエ風ファンファーレ：パラパパッパッパー♪）
+        function playLevelUpSound() {
+            if (!isSoundEnabled) return;
+            const t = 0.15; // テンポ
+            const vol = 0.4;
+            // ファ・ファ・ファ・ファー、ミ・ソ・ファー
+            playTone(698.46, 'square', t, vol); // ファ
+            setTimeout(() => playTone(698.46, 'square', t, vol), t * 1000); // ファ
+            setTimeout(() => playTone(698.46, 'square', t, vol), t * 2000); // ファ
+            setTimeout(() => playTone(698.46, 'square', t*3, vol), t * 3000); // ファー (長め)
+            
+            setTimeout(() => playTone(659.25, 'square', t*1.5, vol), t * 6000); // ミ
+            setTimeout(() => playTone(783.99, 'square', t*1.5, vol), t * 7500); // ソ
+            setTimeout(() => playTone(698.46, 'square', t*4, vol), t * 9000); // ファー (最後)
+        }
+
+        // 音声ON/OFFボタンの制御
+        const soundBtn = document.getElementById('soundBtn');
+        soundBtn.onclick = () => {
+            isSoundEnabled = !isSoundEnabled;
+            if (isSoundEnabled) {
+                initAudio();
+                soundBtn.innerText = '🔊';
+                soundBtn.classList.add('active');
+                // テスト音
+                playTone(880, 'sine', 0.1, 0.1);
+            } else {
+                soundBtn.innerText = '🔇';
+                soundBtn.classList.remove('active');
+            }
+        };
+
+        // --- 初期化 ---
+        function init() {
+            const savedState = localStorage.getItem('greetingQuestState');
+            if (savedState) {
+                try { state = JSON.parse(savedState); } catch(e) {}
+            }
+            
+            document.getElementById('input-student-name').value = state.studentName === "おなまえ" ? "" : state.studentName;
+            
+            if (state.photo) {
+                document.getElementById('photo-img').src = state.photo;
+                document.getElementById('photo-img').style.display = 'block';
+                document.getElementById('photo-placeholder').style.display = 'none';
+            }
+
+            renderSkills();
+            updateStatus();
+        }
+
+        // --- セーブ機能 ---
+        function saveState() {
+            try {
+                localStorage.setItem('greetingQuestState', JSON.stringify(state));
+            } catch(e) {
+                console.error("セーブに失敗しました", e);
+            }
+        }
+
+        // --- 現在のレベル情報を取得 ---
+        function getCurrentLevelInfo() {
+            let current = LEVEL_TABLE[0];
+            let next = null;
+            for (let i = 0; i < LEVEL_TABLE.length; i++) {
+                if (state.exp >= LEVEL_TABLE[i].reqExp) {
+                    current = LEVEL_TABLE[i];
+                    next = LEVEL_TABLE[i+1] || null;
+                } else {
+                    break;
+                }
+            }
+            return { current, next };
+        }
+
+        // --- ステータス・UIの更新 ---
+        function updateStatus() {
+            document.getElementById('display-student-name').innerText = state.studentName + (state.studentName !== "おなまえ" ? " " : "");
+            
+            const info = getCurrentLevelInfo();
+            const curr = info.current;
+            const next = info.next;
+
+            // テキスト情報更新
+            document.getElementById('display-hero-title').innerText = curr.title;
+            document.getElementById('display-level').innerText = curr.level;
+            document.getElementById('display-exp').innerText = state.exp;
+
+            // 経験値バーの更新
+            const bar = document.getElementById('exp-bar');
+            if (next) {
+                document.getElementById('display-next').innerText = next.reqExp;
+                document.getElementById('display-remain').innerText = (next.reqExp - state.exp);
+                
+                const range = next.reqExp - curr.reqExp;
+                const progress = state.exp - curr.reqExp;
+                const percent = Math.floor((progress / range) * 100);
+                bar.style.width = percent + "%";
+                bar.style.backgroundColor = "var(--exp-color)";
+            } else {
+                document.getElementById('display-next').innerText = "MAX";
+                document.getElementById('display-remain').innerText = "0";
+                bar.style.width = "100%";
+                bar.style.backgroundColor = "#ffb300"; 
+            }
+
+            // 写真枠の色更新
+            document.getElementById('photo-area').style.borderColor = curr.color;
+
+            // 装備（装飾パーツ）の表示更新
+            document.getElementById('eq-badge').style.opacity = curr.equip.includes("badge") ? "1" : "0";
+            document.getElementById('eq-badge').style.transform = curr.equip.includes("badge") ? "scale(1)" : "scale(0)";
+            
+            document.getElementById('eq-cape').style.opacity = curr.equip.includes("cape") ? "1" : "0";
+            document.getElementById('eq-cape').style.transform = curr.equip.includes("cape") ? "scale(1)" : "scale(0)";
+            
+            document.getElementById('eq-crown').style.opacity = curr.equip.includes("crown") ? "1" : "0";
+            document.getElementById('eq-crown').style.transform = curr.equip.includes("crown") ? "scale(1)" : "scale(0)";
+            
+            document.getElementById('eq-sword').style.opacity = curr.equip.includes("sword") ? "1" : "0";
+            document.getElementById('eq-sword').style.transform = curr.equip.includes("sword") ? "scale(1) rotate(-20deg)" : "scale(0) rotate(-20deg)";
+        }
+
+        // --- スキルボタンの描画 ---
+        function renderSkills() {
+            const list = document.getElementById('skills-list');
+            list.innerHTML = '';
+
+            state.skills.forEach((skill, index) => {
+                const btn = document.createElement('div');
+                btn.className = `skill-btn ${isEditMode ? 'edit-mode' : ''}`;
+                
+                const nameDisplay = document.createElement('div');
+                nameDisplay.innerText = skill.name;
+                nameDisplay.style.display = isEditMode ? 'none' : 'block';
+
+                const nameInput = document.createElement('input');
+                nameInput.type = 'text';
+                nameInput.className = 'skill-name-input';
+                nameInput.value = skill.name;
+                nameInput.style.display = isEditMode ? 'block' : 'none';
+                
+                nameInput.onclick = (e) => e.stopPropagation();
+                nameInput.oninput = (e) => { // 文字を打つたびにオートセーブ
+                    state.skills[index].name = e.target.value;
+                    saveState();
+                };
+
+                const expIcon = document.createElement('div');
+                expIcon.className = 'skill-exp-icon';
+                expIcon.innerText = isEditMode ? '✎' : '★GET!';
+
+                btn.onclick = (e) => {
+                    if (!isEditMode) {
+                        if(isSoundEnabled) initAudio(); 
+                        gainExp(e, btn);
+                    }
+                };
+
+                btn.appendChild(nameDisplay);
+                btn.appendChild(nameInput);
+                btn.appendChild(expIcon);
+                list.appendChild(btn);
+            });
+        }
+
+        // --- 経験値獲得処理 ---
+        function gainExp(event, btnElement) {
+            const oldLevelInfo = getCurrentLevelInfo().current;
+            
+            state.exp += 1;
+            saveState(); // ここで自動セーブ
+
+            playExpSound();
+
+            const rect = btnElement.getBoundingClientRect();
+            const fly = document.createElement('div');
+            fly.className = 'flying-exp';
+            fly.innerText = '+1 ★';
+            fly.style.left = (rect.left + rect.width / 2 - 20) + 'px';
+            fly.style.top = rect.top + 'px';
+            document.body.appendChild(fly);
+            setTimeout(() => fly.remove(), 1000);
+
+            updateStatus();
+
+            const newLevelInfo = getCurrentLevelInfo().current;
+            if (newLevelInfo.level > oldLevelInfo.level) {
+                setTimeout(() => showLevelUp(newLevelInfo), 600); 
+            }
+        }
+
+        // --- レベルアップ演出 ---
+        function showLevelUp(levelInfo) {
+            playLevelUpSound();
+
+            const modal = document.getElementById('levelup-modal');
+            document.getElementById('lu-desc').innerText = `「${levelInfo.title}」に なった！`;
+            document.getElementById('lu-icon').innerText = levelInfo.icon;
+            
+            modal.style.display = 'flex';
+            shootConfetti();
+        }
+
+        function closeLevelUp() {
+            document.getElementById('levelup-modal').style.display = 'none';
+        }
+
+        // --- 紙吹雪演出 ---
+        function shootConfetti() {
+            const colors = ['#ff3366', '#33ccff', '#ffcc00', '#66ff66', '#ff99ff'];
+            for(let i=0; i<100; i++) {
+                let conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.width = (Math.random() * 10 + 10) + 'px';
+                conf.style.height = (Math.random() * 5 + 10) + 'px';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                conf.style.animationDelay = (Math.random() * 1.5) + 's';
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 5000);
+            }
+        }
+
+        // --- 写真アップロード処理 ---
+        const photoArea = document.getElementById('photo-area');
+        const fileInput = document.getElementById('file-input');
+        
+        photoArea.onclick = () => { if(isEditMode) fileInput.click(); };
+
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    let size = 200; 
+                    let w = img.width, h = img.height;
+                    if(w > h) { h *= size/w; w = size; } else { w *= size/h; h = size; }
+                    canvas.width = w; canvas.height = h;
+                    ctx.drawImage(img, 0, 0, w, h);
+                    
+                    state.photo = canvas.toDataURL('image/jpeg', 0.8);
+                    document.getElementById('photo-img').src = state.photo;
+                    document.getElementById('photo-img').style.display = 'block';
+                    document.getElementById('photo-placeholder').style.display = 'none';
+                    saveState(); // 写真を変えたら自動セーブ
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        // 名前の入力処理（入力のたびにオートセーブ）
+        document.getElementById('input-student-name').addEventListener('input', (e) => {
+            state.studentName = e.target.value || "おなまえ";
+            saveState();
+        });
+
+        // --- カスタム確認画面 ---
+        function showConfirm(message, onConfirm) {
+            const m = document.getElementById('confirm-modal');
+            document.getElementById('confirm-message').innerText = message;
+            m.style.display = 'flex';
+            document.getElementById('confirm-ok').onclick = () => { m.style.display = 'none'; onConfirm(); };
+            document.getElementById('confirm-cancel').onclick = () => { m.style.display = 'none'; };
+        }
+
+        // --- 先生メニューの制御 ---
+        const gearBtn = document.getElementById('gearBtn');
+        const modal = document.getElementById('modal');
+
+        gearBtn.addEventListener('contextmenu', e => e.preventDefault());
+        const showModal = () => { modal.style.display = 'flex'; };
+        
+        gearBtn.addEventListener('touchstart', () => { gearBtn.style.opacity = '1'; pressTimer = setTimeout(showModal, 2000); });
+        gearBtn.addEventListener('touchend', () => { clearTimeout(pressTimer); gearBtn.style.opacity = '0.3'; });
+        gearBtn.addEventListener('mousedown', () => { gearBtn.style.opacity = '1'; pressTimer = setTimeout(showModal, 2000); });
+        gearBtn.addEventListener('mouseup', () => { clearTimeout(pressTimer); gearBtn.style.opacity = '0.3'; });
+        gearBtn.addEventListener('mouseleave', () => { clearTimeout(pressTimer); gearBtn.style.opacity = '0.3'; });
+
+        document.getElementById('btn-close').onclick = () => {
+            modal.style.display = 'none';
+            updateStatus();
+        };
+
+        const btnToggleEdit = document.getElementById('btn-toggle-edit');
+        btnToggleEdit.onclick = () => {
+            isEditMode = !isEditMode;
+            if (isEditMode) {
+                btnToggleEdit.innerText = "🔒 編集をおわってロックする";
+                btnToggleEdit.className = "btn btn-green";
+                document.getElementById('photo-hint').style.display = "block";
+                document.body.classList.add('edit-mode');
+            } else {
+                btnToggleEdit.innerText = "✎ クエスト(スキル)と写真を編集する";
+                btnToggleEdit.className = "btn btn-blue";
+                document.getElementById('photo-hint').style.display = "none";
+                document.body.classList.remove('edit-mode');
+            }
+            renderSkills();
+        };
+
+        document.getElementById('btn-reset').onclick = () => {
+            showConfirm('けいけんち と レベル を\n「0」にもどしますか？\n（写真と名前・スキル内容は残ります）', () => {
+                state.exp = 0;
+                saveState();
+                updateStatus();
+                modal.style.display = 'none';
+            });
+        };
+
+        init();
+    </script>
+</body>
+</html>
